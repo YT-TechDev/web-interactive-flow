@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { access, readFile } from "node:fs/promises";
-import { constants } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const CHROME_TIMEOUT_MS = 30_000;
+const DRIVER_PORT = 9528;
+const deadline = Date.now() + CHROME_TIMEOUT_MS;
 
 const routes = new Map([
   ["/", "tests/browser/dom-flow-host-qualification/index.html"],
@@ -53,59 +55,85 @@ const server = createServer(async (request, response) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const { port } = server.address();
-try {
-  const candidates = process.env.CHROME_BIN === undefined
-    ? ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]
-    : [process.env.CHROME_BIN];
-  let chrome = null;
-  for (const candidate of candidates) {
-    try {
-      await access(candidate, constants.X_OK);
-      chrome = candidate;
-      break;
-    } catch {
-      // Try the next supported runner location.
-    }
-  }
-  if (chrome === null) throw new Error("Chrome/Chromium executable not found");
-  const child = spawn(chrome, [
-    "--headless=new",
-    "--no-sandbox",
-    "--disable-dev-shm-usage",
-    "--virtual-time-budget=3000",
-    "--dump-dom",
-    `http://127.0.0.1:${port}/`,
-  ]);
-  let stdout = "";
-  let stderr = "";
-  child.stdout.on("data", (chunk) => { stdout += chunk; });
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
-  const code = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      reject(
-        new Error(
-          `Chrome qualification timed out after ${CHROME_TIMEOUT_MS} ms`,
-        ),
-      );
-    }, CHROME_TIMEOUT_MS);
+let driver;
+let driverExited;
+let driverError;
+let sessionId;
 
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.on("close", (value) => {
-      clearTimeout(timer);
-      resolve(value);
-    });
+function remaining() {
+  const ms = deadline - Date.now();
+  if (ms <= 0) throw new Error("DOM flow host qualification timed out");
+  return ms;
+}
+
+async function webdriver(method, route, body, timeout = remaining()) {
+  const response = await fetch("http://127.0.0.1:" + DRIVER_PORT + route, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
   });
-  assert.equal(code, 0, stderr);
-  const match = stdout.match(/<pre id="result">([^<]+)<\/pre>/);
-  assert.ok(match, stdout);
-  const encoded = match[1]
-    .replaceAll("&quot;", '"')
-    .replaceAll("&amp;", "&");
-  const result = JSON.parse(encoded);
+  const payload = await response.json();
+  if (!response.ok || payload.value?.error) {
+    throw new Error("WebDriver " + method + " " + route + ": " + JSON.stringify(payload));
+  }
+  return payload.value;
+}
+
+try {
+  driver = spawn("chromedriver", ["--port=" + DRIVER_PORT], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  driver.stdout.on("data", (chunk) => process.stdout.write(chunk));
+  driver.stderr.on("data", (chunk) => process.stderr.write(chunk));
+  driverExited = new Promise((resolve) => {
+    driver.once("error", (error) => { driverError = error; resolve(); });
+    driver.once("close", resolve);
+  });
+
+  for (;;) {
+    if (driverError) throw driverError;
+    if (driver.exitCode !== null) throw new Error("ChromeDriver exited before session creation");
+    const timeout = Math.min(remaining(), 1000);
+    let ready = false;
+    try {
+      ready = (await webdriver("GET", "/status", undefined, timeout)).ready === true;
+    } catch {
+      // Startup connection refusal is expected until the driver listens.
+    }
+    if (ready) break;
+    await delay(50);
+  }
+
+  const options = {
+    args: ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage"],
+  };
+  if (process.env.CHROME_BIN !== undefined) options.binary = process.env.CHROME_BIN;
+  const session = await webdriver("POST", "/session", {
+    capabilities: { alwaysMatch: { browserName: "chrome", "goog:chromeOptions": options } },
+  });
+  assert.equal(typeof session.sessionId, "string");
+  sessionId = session.sessionId;
+  console.log("DOM flow host Chrome", session.capabilities?.browserVersion,
+    "ChromeDriver", session.capabilities?.chrome?.chromedriverVersion);
+
+  await webdriver("POST", "/session/" + sessionId + "/url", {
+    url: `http://127.0.0.1:${port}/`,
+  });
+  let result;
+  for (;;) {
+    const raw = await webdriver("POST", "/session/" + sessionId + "/execute/sync", {
+      script: 'return document.getElementById("result")?.textContent ?? null;',
+      args: [],
+    });
+    if (raw === "pending") {
+      await delay(50);
+      continue;
+    }
+    assert.equal(typeof raw, "string", "missing fixture result");
+    result = JSON.parse(raw);
+    break;
+  }
   assert.equal(result.state, "pass", JSON.stringify(result));
   assert.deepEqual(result.decisions, [
     ["next", "accepted"],
@@ -116,6 +144,19 @@ try {
   ]);
   assert.deepEqual(result.feedback, [["next", "accepted"]]);
   console.log("Production DOM flow host real-browser qualification PASS", result);
+  assert.equal(result.frames, 1);
+  assert.equal(result.disposed, false);
 } finally {
-  await new Promise((resolve) => server.close(resolve));
+  try {
+    if (sessionId !== undefined) {
+      await webdriver("DELETE", "/session/" + sessionId, undefined, 5_000);
+    }
+  } finally {
+    if (driver !== undefined && driver.pid !== undefined && driver.exitCode === null) {
+      driver.kill("SIGTERM");
+      const timer = setTimeout(() => driver.kill("SIGKILL"), 2_000);
+      try { await driverExited; } finally { clearTimeout(timer); }
+    }
+    await new Promise((resolve) => server.close(resolve));
+  }
 }
