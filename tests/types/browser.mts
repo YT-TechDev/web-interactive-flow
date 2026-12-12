@@ -10,3 +10,14 @@ createFlowRuntime(compiled, config);
 createFlowRuntime(await compileFlowModule(fetch("core.wasm")), config);
 // DOM Module is structurally empty. Platform validation rejects this at runtime.
 createFlowRuntime({}, config);
+
+import { applyWheelNavigationIntent } from "../../bridge/wheel_ownership.mjs";
+import { createFrameScheduler } from "../../bridge/frame_scheduler.mjs";
+
+declare const event: WheelEvent;
+const runtime = createFlowRuntime(native, config);
+applyWheelNavigationIntent({ runtime, event, intent: "next" });
+createFrameScheduler({
+  runtime, requestFrame: requestAnimationFrame, cancelFrame: cancelAnimationFrame,
+  onFrame(snapshot) { snapshot.selected.toUpperCase(); },
+});
