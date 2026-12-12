@@ -53,6 +53,13 @@ jobs:
           node tools/abi/verify.mjs _build/wasm/debug/build/core/core.wasm
           sha256sum _build/wasm/debug/build/core/core.wasm
 
+      - name: Qualify Runtime and Wasm acquisition types
+        working-directory: tests/types
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          node --experimental-strip-types probe.mts
+
       - name: Test JS semantic wrapper
         run: node --test tests/bridge/runtime.test.mjs
 
