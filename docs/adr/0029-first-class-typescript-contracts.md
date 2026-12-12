@@ -1,8 +1,8 @@
 # ADR-0029 — First-class TypeScript contracts preserve Runtime and host independence
 
-Status: Proposed
+Status: Accepted
 
-Owner decision and independent review required. Not repository authority until accepted.
+Owner approved adoption after the R1 differential review of candidate `1351312c0edb91963bdde6a2caf2c0406020a520` (PR #217; CI run 49031066837). ADR29-Q-F01 was resolved at the design-contract level. The review was a same-session differential review, not a separate independent session. Acceptance establishes design authority upon integration; product type qualification remains required.
 
 ## Context
 
@@ -12,7 +12,7 @@ The v0.2.0 package exposes four root functions, one R3F hook, and a Wasm asset. 
 
 Authority: I-01 through I-07, ADR-0004 through ADR-0011, ADR-0027 and ADR-0028; `docs/PUBLIC_API.md` summarizes the current implementation boundary. In particular, type checking does not own semantic acceptance or eligibility.
 
-## Proposed decision
+## Decision
 
 1. Preserve production `.mjs` and Wasm bytes and existing runtime exports. Use audited handwritten `.d.mts` declarations with mandatory type-conformance tests. No transpilation or second semantic implementation. Expand the copy-only staging allowlist only for approved declarations and documentation; declare `types` before `default` in each existing JavaScript subpath's conditional export. Type-only names do not become runtime exports. No deep imports or `./dom` yet.
 2. Infer phase identity from literal `phases` using a const type parameter; prevent `initial` and target arguments from broadening the domain using `NoInfer`. Accept mutable and readonly arrays; dynamic string arrays retain runtime validation. Reject an empty literal domain when no valid initial can be inferred. Do not promise static uniqueness, arbitrary array membership, integer/range checks, or temporal eligibility. Keep function-property syntax for `goTo` to avoid the method bivariance exception under strictFunctionTypes. Explicit type widening, assertions, any, mutable aliasing and non-strict configurations are not soundness guarantees.
@@ -87,4 +87,4 @@ References:
 
 ## Acceptance and implementation gates
 
-Owner reviews the above choices (especially the conditional platform type, null sentinel and compiler support policy). Record proposal through PR and independently review before acceptance. Phase 1 must test actual staged npm tarball, all existing JS/runtime/browser/R3F tests, runtime export equivalence, unchanged production JS and Wasm bytes at the fixed toolchain, positive and negative compiler cases, native and compiler-produced modules, DOM-free Node consumer, no required framework peers at root, real R3F types and Vite asset import. Verify declaration/runtime parity, version floor and public/private package resolution. For the wheel contract, qualify all seven nonempty intent-family combinations, minimal collaborators, same-domain correlated options, branch-narrowed cross-domain options, and rejection of mismatched runtime/target pairs. Retain the distinct-domain correlated-union counterexample as a tracked research case: record whether direct support is established or remains outside the initial typed contract; do not misclassify a valid JavaScript pairing as a semantic rejection. CI green alone is not acceptance. DOM public design remains Phase 2 and requires new ADR authority for the closed export boundary.
+The Owner approved the above choices after the R1 differential review, including the conditional platform type, null sentinel and compiler support policy. Preserve the review record and the unresolved research limitations. Phase 1 must test actual staged npm tarball, all existing JS/runtime/browser/R3F tests, runtime export equivalence, unchanged production JS and Wasm bytes at the fixed toolchain, positive and negative compiler cases, native and compiler-produced modules, DOM-free Node consumer, no required framework peers at root, real R3F types and Vite asset import. Verify declaration/runtime parity, version floor and public/private package resolution. For the wheel contract, qualify all seven nonempty intent-family combinations, minimal collaborators, same-domain correlated options, branch-narrowed cross-domain options, and rejection of mismatched runtime/target pairs. Retain the distinct-domain correlated-union counterexample as a tracked research case: record whether direct support is established or remains outside the initial typed contract; do not misclassify a valid JavaScript pairing as a semantic rejection. CI green alone is not acceptance. DOM public design remains Phase 2 and requires new ADR authority for the closed export boundary.
