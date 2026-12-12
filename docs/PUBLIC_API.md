@@ -14,6 +14,17 @@ This reference describes the v0.2.0 source boundary and summarizes accepted auth
 
 There is no `./dom` export. Repository paths under `bridge/` and `adapters/` are not public package imports. Do not deep-import them.
 
+## Candidate types
+
+Source and local candidates add ESM declarations to the published v0.2.0 JavaScript surface. This change targets a future v0.3.0. Each JavaScript entry resolves its declaration through `types` before `default`. The root adds these type-only names:
+
+- `PhaseIdentity` and `FlowRuntimeConfig<Phases>` describe string identities and configuration.
+- `FlowRuntime<Phase>` and `RequestDisposition` describe the returned interface and request outcomes.
+- `FlowSnapshot<Phase>`, `ActiveTransitionSnapshot` and `TransitionDirection` describe observable mutable data with a nullable transition.
+- `FlowModule` connects acquisition to construction. A platform Module can be structurally empty. Runtime checks still establish compatibility.
+
+The R3F entry types only `useFlowFrame`. Its snapshot type comes from the root. The Wasm subpath remains an asset without a JavaScript default export guarantee. See [typed usage](USAGE.md#typescript-candidate).
+
 ## createFlowRuntime
 
 ~~~js
@@ -114,7 +125,7 @@ Call `scheduler.stop()` for the scheduler owned by the caller and `runtime.dispo
 - No Provider/context contract.
 - No universal browser, bundler, or package-manager compatibility claim.
 - No final Wasm ABI or serialization promise beyond accepted evidence.
-- No TypeScript declaration, CommonJS, SSR, or React Server Components contract.
+- No CommonJS, SSR, or React Server Components contract.
 - No stable semver guarantee beyond directly qualified evidence.
 
 ## Ownership matrix

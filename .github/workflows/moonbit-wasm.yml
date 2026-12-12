@@ -163,6 +163,9 @@ jobs:
           node tools/browser/qualify_package_browser.mjs
           node --test tests/browser/qualification_contract.test.mjs
 
+      - name: Qualify installed TypeScript package and consumers
+        run: node tests/package/installed/qualify.mjs
+
   differential-reference:
     runs-on: ubuntu-24.04
     steps:

@@ -1,3 +1,4 @@
+import { DECLARATIONS, EXPECTED_PACKED_FILES } from "./inventory.mjs";
 import assert from "node:assert/strict";
 import { execFile as execFileCallback } from "node:child_process";
 import {
@@ -53,6 +54,8 @@ const EXPECTED_R3F_FACADE =
   'export { useFlowFrame } from "./adapters/r3f/use_flow_frame.mjs";\n';
 
 const EXPECTED_MANIFEST_FILES = [
+  "index.d.mts",
+  "r3f.d.mts",
   "index.mjs",
   "r3f.mjs",
   "bridge/",
@@ -64,25 +67,6 @@ const EXPECTED_MANIFEST_FILES = [
   "docs/USAGE.md",
   "docs/PUBLIC_API.md",
 ];
-
-const EXPECTED_PACKED_FILES = [
-  "CHANGELOG.md",
-  "LICENSE",
-  "README.md",
-  "adapters/r3f/use_flow_frame.mjs",
-  "bridge/clock.mjs",
-  "bridge/frame_scheduler.mjs",
-  "bridge/internal.mjs",
-  "bridge/module_compiler.mjs",
-  "bridge/runtime.mjs",
-  "bridge/wheel_ownership.mjs",
-  "core.wasm",
-  "docs/PUBLIC_API.md",
-  "docs/USAGE.md",
-  "index.mjs",
-  "package.json",
-  "r3f.mjs",
-].sort();
 
 async function exists(targetPath) {
   try {
@@ -194,9 +178,12 @@ test("K01-K10: local packed artifact preserves host isolation and provenance", a
       url: "https://github.com/YT-TechDev/web-interactive-flow/issues",
     });
     assert.deepEqual(manifest.publishConfig, { access: "public" });
+    for (const key of [".", "./r3f"]) {
+      assert.deepEqual(Object.keys(manifest.exports[key]), ["types", "default"]);
+    }
     assert.deepEqual(manifest.exports, {
-      ".": "./index.mjs",
-      "./r3f": "./r3f.mjs",
+      ".": { types: "./index.d.mts", default: "./index.mjs" },
+      "./r3f": { types: "./r3f.d.mts", default: "./r3f.mjs" },
       "./core.wasm": "./core.wasm",
     });
     assert.deepEqual(manifest.peerDependencies, {
@@ -261,7 +248,7 @@ test("K01-K10: local packed artifact preserves host isolation and provenance", a
       "accepted pointer recognizer must remain outside the first package artifact",
     );
 
-    for (const relativePath of EXPECTED_PRODUCTION_PATHS) {
+    for (const relativePath of [...EXPECTED_PRODUCTION_PATHS, ...DECLARATIONS]) {
       assert.deepEqual(
         await readFile(path.join(stageRoot, relativePath)),
         await readFile(path.join(REPOSITORY_ROOT, relativePath)),
@@ -312,6 +299,7 @@ test("K01-K10: local packed artifact preserves host isolation and provenance", a
 
     const packed = packResult[0];
     const packedFiles = packed.files.map((entry) => entry.path).sort();
+    assert.equal(packed.entryCount, EXPECTED_PACKED_FILES.length);
     assert.deepEqual(packedFiles, EXPECTED_PACKED_FILES);
 
     const packedFileSet = new Set(packedFiles);
@@ -445,7 +433,7 @@ try {
       PACKAGE_NAME,
     );
 
-    for (const relativePath of EXPECTED_PRODUCTION_PATHS) {
+    for (const relativePath of [...EXPECTED_PRODUCTION_PATHS, ...DECLARATIONS]) {
       assert.deepEqual(
         await readFile(path.join(installedPackageRoot, relativePath)),
         await readFile(path.join(REPOSITORY_ROOT, relativePath)),
@@ -549,5 +537,50 @@ try {
     );
     await rm(stagedR3fPackagePath, { recursive: true, force: true });
     await rm(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+test("prepacked qualification rejects a wrong version and an altered declaration", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "wif-prepacked-"));
+  try {
+    const stage = await stagePackageArtifact({
+      destination: path.join(root, "stage"),
+      name: "web-interactive-flow",
+      version: PACKAGE_VERSION,
+      r3fPeerVersion: R3F_PEER_VERSION,
+    });
+
+    async function pack(label) {
+      const destination = path.join(root, label);
+      await mkdir(destination);
+      const { stdout } = await run("npm", [
+        "pack", "--json", "--ignore-scripts", "--pack-destination", destination,
+      ], { cwd: stage });
+      const [packed] = JSON.parse(stdout);
+      assert.deepEqual(packed.files.map(file => file.path).sort(), EXPECTED_PACKED_FILES);
+      return path.join(destination, packed.filename);
+    }
+
+    async function expectMismatch(tarball, version, file) {
+      await assert.rejects(
+        run(process.execPath, ["tests/package/installed/qualify.mjs", tarball, version],
+          { cwd: REPOSITORY_ROOT }),
+        error => {
+          assert.equal(error.code, 1);
+          assert.ok(error.stderr.includes("AssertionError [ERR_ASSERTION]: " + file), error.stderr);
+          assert.match(error.stderr, /at checkFiles /);
+          return true;
+        },
+      );
+    }
+
+    const original = await pack("original");
+    const bytes = await readFile(original);
+    await expectMismatch(original, "0.0.0-wrong", "package.json");
+    await writeFile(path.join(stage, "index.d.mts"), "// Qualification mutation\n", { flag: "a" });
+    await expectMismatch(await pack("altered"), PACKAGE_VERSION, "index.d.mts");
+    assert.deepEqual(await readFile(original), bytes);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
