@@ -16,7 +16,7 @@ import {
 const exec = promisify(execFile);
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const FIXTURE = path.join(ROOT, "tests/browser/package-fixture");
-const NAME = "wif-package-qualification";
+const NAME = "web-interactive-flow";
 const MINIMUM_SAFE_ROLLUP_VERSION = [4, 59, 0];
 
 function isSafeRollupVersion(version) {
@@ -31,7 +31,7 @@ async function run(command, args, cwd) {
   return exec(command, args, { cwd, maxBuffer: 8 * 1024 * 1024 });
 }
 
-export async function qualifyPackageBrowser() {
+export async function qualifyPackageBrowser(exactTarball, verifyConsumer) {
   const temporaryRoot = await mkdtemp(path.join(tmpdir(), "wif-vite-browser-"));
   try {
   const stage = path.join(temporaryRoot, "stage");
@@ -60,7 +60,7 @@ export async function qualifyPackageBrowser() {
   console.log("Mutant 12 detected: staged-directory install bypass rejected; baseline unchanged");
   await mkdir(packs);
   const packed = JSON.parse((await run("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", packs], stage)).stdout)[0];
-  const tarball = path.join(packs, packed.filename);
+  const tarball = exactTarball ?? path.join(packs, packed.filename);
   await cp(FIXTURE, consumer, { recursive: true });
   await run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], consumer);
   const fixtureManifest = JSON.parse(await readFile(path.join(FIXTURE, "package.json"), "utf8"));
@@ -85,6 +85,7 @@ export async function qualifyPackageBrowser() {
   for (const forbidden of ["react", "@react-three", "three"]) {
     await assert.rejects(readFile(path.join(consumer, "node_modules", forbidden, "package.json")));
   }
+  if (verifyConsumer) await verifyConsumer(consumer);
   await run("npm", ["run", "build"], consumer);
   const assets = path.join(consumer, "dist", "assets");
   const wasmFiles = (await readdir(assets)).filter((name) => name.endsWith(".wasm"));

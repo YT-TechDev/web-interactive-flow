@@ -6,6 +6,8 @@ Web Interactive Flow (WIF) is a small interaction-flow runtime for Web applicati
 
 The current repository source is versioned for the v0.2.0 target-capable wheel ownership boundary. npm publication is a separate release event and must be verified from the registry. The tagged direct-target wheel intent described below is part of v0.2.0; it is not present in the 0.1.0 artifact.
 
+Current source stages handwritten TypeScript declarations for this JavaScript surface. They are available in locally packed candidates only. Published v0.2.0 lacks these declarations and v0.3.0 remains a future release. See [typed usage](docs/USAGE.md#typescript-candidate) and the [public inventory](docs/PUBLIC_API.md#candidate-types).
+
 A repository commit or tag does not prove npm availability. Check the registry before selecting a version:
 
 ~~~sh
@@ -117,7 +119,7 @@ function FlowPresentation({ runtime }) {
 
 ## Qualified boundaries
 
-Current evidence covers a copy-only package artifact, a framework-neutral root, the optional R3F subpath with the directly qualified @react-three/fiber 9.8.0 peer, and one locked Vite production-build / real-Chrome path. The Vite `?url` asset form is not a universal bundler guarantee. WIF does not claim universal browser or bundler compatibility, TypeScript declarations, CommonJS support, SSR/RSC support, stable semver compatibility beyond directly qualified evidence, or a finalized Wasm ABI or serialization format.
+Current evidence covers a copy-only package artifact, a framework-neutral root, the optional R3F subpath with the directly qualified @react-three/fiber 9.8.0 peer, and one locked Vite production-build / real-Chrome path. The Vite `?url` asset form is not a universal bundler guarantee. WIF does not claim universal browser or bundler compatibility, CommonJS support, SSR/RSC support, stable semver compatibility beyond directly qualified evidence, or a finalized Wasm ABI or serialization format.
 
 ## Evidence and repository authority
 

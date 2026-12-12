@@ -21,7 +21,7 @@ export async function installLocalTarball({ run, consumerRoot, tarballPath }) {
       "--ignore-scripts",
       "--no-audit",
       "--no-fund",
-      "--package-lock=false",
+      "--offline",
       "--no-save",
       tarballPath,
     ],

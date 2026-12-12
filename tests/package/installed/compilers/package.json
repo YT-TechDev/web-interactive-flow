@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "ts53": "npm:typescript@5.3.3",
+    "ts54": "npm:typescript@5.4.5",
+    "ts70": "npm:typescript@7.0.2"
+  }
+}

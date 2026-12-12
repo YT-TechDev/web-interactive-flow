@@ -82,6 +82,13 @@ export async function stagePackageArtifact({
   await rm(path.join(stageRoot, "_build"), { recursive: true, force: true });
 
   for (const relativePath of [
+    "index.d.mts",
+    "r3f.d.mts",
+    "bridge/runtime.d.mts",
+    "bridge/module_compiler.d.mts",
+    "bridge/frame_scheduler.d.mts",
+    "bridge/wheel_ownership.d.mts",
+    "adapters/r3f/use_flow_frame.d.mts",
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
@@ -112,11 +119,13 @@ export async function stagePackageArtifact({
       access: "public",
     },
     exports: {
-      ".": "./index.mjs",
-      "./r3f": "./r3f.mjs",
+      ".": { types: "./index.d.mts", default: "./index.mjs" },
+      "./r3f": { types: "./r3f.d.mts", default: "./r3f.mjs" },
       "./core.wasm": "./core.wasm",
     },
     files: [
+      "index.d.mts",
+      "r3f.d.mts",
       "index.mjs",
       "r3f.mjs",
       "bridge/",

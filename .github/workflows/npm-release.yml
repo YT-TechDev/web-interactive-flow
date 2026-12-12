@@ -134,9 +134,12 @@ jobs:
             "git+https://github.com/YT-TechDev/web-interactive-flow.git",
           );
           assert.equal(manifest.publishConfig?.access, "public");
+          for (const key of [".", "./r3f"]) {
+            assert.deepEqual(Object.keys(manifest.exports[key]), ["types", "default"]);
+          }
           assert.deepEqual(manifest.exports, {
-            ".": "./index.mjs",
-            "./r3f": "./r3f.mjs",
+            ".": { types: "./index.d.mts", default: "./index.mjs" },
+            "./r3f": { types: "./r3f.d.mts", default: "./r3f.mjs" },
             "./core.wasm": "./core.wasm",
           });
           NODE
@@ -162,6 +165,9 @@ jobs:
           printf 'release tarball: %s\n' "$tarball"
           sha256sum "$tarball" .release-stage/core.wasm
           printf 'RELEASE_TARBALL=%s\n' "$tarball" >> "$GITHUB_ENV"
+
+      - name: Qualify installed release tarball
+        run: node tests/package/installed/qualify.mjs "$RELEASE_TARBALL" "$RELEASE_VERSION"
 
       - name: Verify npm registry identity and version vacancy
         shell: bash

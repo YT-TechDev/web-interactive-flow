@@ -38,8 +38,8 @@ function compareVersions(left, right) {
 }
 
 function verifyWitness({ fixture, manifest, lock, config, harness, browser, server }) {
-  assert.match(fixture, /from "wif-package-qualification"/);
-  assert.match(fixture, /from "wif-package-qualification\/core\.wasm\?url"/);
+  assert.match(fixture, /from "web-interactive-flow"/);
+  assert.match(fixture, /from "web-interactive-flow\/core\.wasm\?url"/);
   assert.doesNotMatch(fixture, /(?:\.\.\/|\/)bridge\//);
   assert.doesNotMatch(fixture, /_build\//);
   assert.match(fixture, /compileFlowModule\(fetch\(wasmUrl\)\)/);
@@ -95,8 +95,8 @@ const baseline = {
 test("B01-B10 package-aware production-browser contract", () => verifyWitness(baseline));
 
 const mutants = [
-  ["01 repository bridge import", "fixture", (s) => s.replace('from "wif-package-qualification"', 'from "../../../bridge/runtime.mjs"')],
-  ["02 repository Wasm", "fixture", (s) => s.replace('"wif-package-qualification/core.wasm?url"', '"../../../_build/wasm/debug/build/core/core.wasm?url"')],
+  ["01 repository bridge import", "fixture", (s) => s.replace('from "web-interactive-flow"', 'from "../../../bridge/runtime.mjs"')],
+  ["02 repository Wasm", "fixture", (s) => s.replace('"web-interactive-flow/core.wasm?url"', '"../../../_build/wasm/debug/build/core/core.wasm?url"')],
   ["05 root imports R3F", "fixture", (s) => `${s}\nimport "@react-three/fiber";`],
   ["06 dev server", "harness", (s) => s.replace('["run", "build"]', '["run", "dev"]')],
   ["07 package-owned fetch", "fixture", (s) => s.replace("compileFlowModule(fetch(wasmUrl))", "compileFlowModule(wasmUrl)")],

@@ -1,10 +1,10 @@
-import wasmUrl from "wif-package-qualification/core.wasm?url";
+import wasmUrl from "web-interactive-flow/core.wasm?url";
 import {
   applyWheelNavigationIntent,
   compileFlowModule,
   createFlowRuntime,
   createFrameScheduler,
-} from "wif-package-qualification";
+} from "web-interactive-flow";
 
 const status = { state: "pending", details: null };
 window.__WIF_QUALIFICATION__ = status;

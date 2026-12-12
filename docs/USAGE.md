@@ -2,6 +2,49 @@
 
 This practical guide describes the v0.2.0 source boundary, including the target-capable wheel ownership extension. For an export summary and ownership matrix, see [PUBLIC_API.md](PUBLIC_API.md). Registry publication is separate from repository source; verify `npm view web-interactive-flow@0.2.0 version` before relying on availability. The tagged direct-target extension is part of v0.2.0 and is not present in 0.1.0.
 
+## TypeScript candidate
+
+These examples require a locally packed candidate from current source. The declarations are absent from published v0.2.0. Publication of v0.3.0 is separate.
+
+The lowest tested passing compiler is TypeScript 5.4.5. The language feature floor is 5.4 (`NoInfer`). Tests cover 5.4.5, 5.8.3 and 7.0.2 individually with browser NodeNext and Bundler, plus ES2022 NodeNext with Node types or no ambient packages. They use strict checking, exact optional properties, declaration checking and no emit. The 5.3.3 negative control and 5.4.5 omit the newer `noUncheckedSideEffectImports` option. The other runs enable it. Node types are 24.0.4 for TS 5 and 24.19.5 for TS 7 due to TS2320 in the older Node HTTPS declarations. Framework and Vite type checks use 5.8.3. Other versions, legacy resolution and CommonJS are outside this evidence.
+
+~~~ts
+import { createFlowRuntime, compileFlowModule } from "web-interactive-flow";
+import type { FlowSnapshot, RequestDisposition } from "web-interactive-flow";
+import wasmUrl from "web-interactive-flow/core.wasm?url";
+
+const module = await compileFlowModule(fetch(wasmUrl));
+const runtime = createFlowRuntime(module, {
+  phases: ["home", "about"], initial: "home", transitionDuration: 1000, cooldown: 0,
+});
+const result: RequestDisposition = runtime.goTo("about");
+const frame: FlowSnapshot<"home" | "about"> = runtime.getSnapshot();
+runtime.dispose();
+~~~
+
+Use Vite 7.3.6 with `vite/client` and Bundler resolution for this URL example. The application owns fetching and the server must serve `application/wasm`. Headless hosts can import the root without framework peers or DOM types. Use a platform Response or its promise with the compiler. Without Response declarations only a rejected `Promise<never>` is modeled. Without native Module declarations, pass the compiler's opaque result through unchanged. ES2022 alone establishes type resolution, not streaming availability.
+
+Literal phases constrain initial and target identities. Runtime checks uniqueness, dynamic membership, numeric bounds, ABI compatibility, disposal and eligibility. Keep one time owner. Inside an R3F component, import `useFlowFrame` from `web-interactive-flow/r3f` and call `useFlowFrame(runtime, (snapshot, delta) => { /* project the frame */ })`. Only a snapshot reader is required.
+
+For ADR29-Q-F01, narrow across distinct phase domains before dispatch. A direct union of valid pairs can fail static checking even when both JavaScript calls are valid. Same-domain correlated options are supported.
+
+~~~ts
+import { applyWheelNavigationIntent } from "web-interactive-flow";
+import type { FlowRuntime } from "web-interactive-flow";
+
+type Pair<P extends string> = {
+  page: P;
+  runtime: FlowRuntime<P>;
+  intent: { type: "target"; target: P };
+};
+function dispatch(pair: Pair<"home"> | Pair<"about">, event: WheelEvent) {
+  if (pair.page === "home") {
+    return applyWheelNavigationIntent({ ...pair, event });
+  }
+  return applyWheelNavigationIntent({ ...pair, event });
+}
+~~~
+
 ## Install
 
 ~~~sh
@@ -248,7 +291,7 @@ The directly qualified evidence covers one exact Vite package-consumer path, a r
 
 - universal browser, bundler, or package-manager compatibility;
 - broad @react-three/fiber compatibility beyond the directly qualified 9.8.0 fixture;
-- TypeScript declarations, CommonJS/dual-package support, SSR, or React Server Components support;
+- CommonJS/dual-package support, SSR, or React Server Components support;
 - a final Wasm ABI or serialization format;
 - a public DOM listener, pointer, or keyboard API;
 - stable semver compatibility beyond directly qualified evidence.
