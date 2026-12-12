@@ -77,3 +77,30 @@ test("npm release workflow preserves the qualified publication boundary", async 
   assert.doesNotMatch(source, /npm publish\s+\.\s/);
   assert.doesNotMatch(source, /permissions:\s*write-all/);
 });
+
+test("CI and npm release install the same qualified MoonBit version", async () => {
+  const installer =
+    "curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '0.10.14+7d59c7ec9'";
+  const expectedVersions = [
+    'grep -F "moon 0.1.20260920 (914d7da" <<< "$versions"',
+    'grep -F "moonc v0.10.14+7d59c7ec9" <<< "$versions"',
+    'grep -F "moonrun 0.1.20260920 (914d7da" <<< "$versions"',
+  ];
+
+  for (const filename of ["moonbit-wasm.yml", "npm-release.yml"]) {
+    const source = await readFile(
+      new URL("../../.github/workflows/" + filename, import.meta.url),
+      "utf8",
+    );
+    const lines = source.split("\n").map((line) => line.trim());
+    assert.deepEqual(
+      lines.filter((line) => line.includes("cli.moonbitlang.com/install/unix.sh")),
+      [installer],
+      filename + ": install the exact qualified release, never a moving channel",
+    );
+    assert.ok(lines.includes('versions="$(moon version --all)"'), filename);
+    for (const expected of expectedVersions) {
+      assert.ok(lines.includes(expected), filename + ": " + expected);
+    }
+  }
+});

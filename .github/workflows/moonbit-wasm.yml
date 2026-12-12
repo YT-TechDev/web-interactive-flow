@@ -21,7 +21,7 @@ jobs:
       - name: Install and verify qualified MoonBit toolchain
         shell: bash
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s latest
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '0.10.14+7d59c7ec9'
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.moon/bin:$PATH"
           versions="$(moon version --all)"
@@ -51,6 +51,7 @@ jobs:
         run: |
           test -f _build/wasm/debug/build/core/core.wasm
           node tools/abi/verify.mjs _build/wasm/debug/build/core/core.wasm
+          sha256sum _build/wasm/debug/build/core/core.wasm
 
       - name: Test JS semantic wrapper
         run: node --test tests/bridge/runtime.test.mjs
