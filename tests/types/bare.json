@@ -1,0 +1,4 @@
+{
+  "extends": "./base.json",
+  "files": ["contracts.mts", "opaque.mts", "bare.mts"]
+}
