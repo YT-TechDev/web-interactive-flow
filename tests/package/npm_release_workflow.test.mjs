@@ -117,3 +117,65 @@ test("Both workflows qualify installed declarations before publication", async (
   const qualify = release.indexOf(command + ' "$RELEASE_TARBALL" "$RELEASE_VERSION"');
   assert.ok(qualify > release.indexOf("npm pack") && qualify < release.indexOf("npm publish"));
 });
+
+test("final publication step fails closed when remote main changes or cannot be fetched", async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join, delimiter } = await import("node:path");
+  const { execFileSync, spawnSync } = await import("node:child_process");
+  const source = await readFile(WORKFLOW, "utf8");
+  const marker = "      - name: Publish exact qualified tarball\n";
+  const step = source.slice(source.indexOf(marker));
+  assert.ok(source.includes(marker));
+  assert.ok(step.includes("        shell: bash\n        run: |\n"));
+  const script = step.split("        run: |\n")[1].split("\n").map(line => line.slice(10)).join("\n");
+  assert.ok(script.startsWith("set -euo pipefail\n"));
+  assert.ok(script.trimEnd().endsWith('npm publish "$RELEASE_TARBALL" --access public --provenance'));
+  const root = await mkdtemp(join(tmpdir(), "wif-release-guard-"));
+  try {
+    const remote = join(root, "origin.git");
+    const writer = join(root, "writer");
+    const checkout = join(root, "checkout");
+    const bin = join(root, "bin");
+    const trace = join(root, "publish.txt");
+    const git = (...args) => execFileSync("git", args, { stdio: "pipe" });
+    git("init", "--bare", "--initial-branch=main", remote);
+    git("clone", remote, writer);
+    git("-C", writer, "-c", "user.name=Qualification", "-c", "user.email=qualification@example.invalid", "commit", "--allow-empty", "-m", "release candidate");
+    git("-C", writer, "push", "origin", "main");
+    git("clone", remote, checkout);
+    git("-C", checkout, "checkout", "--detach", "HEAD");
+    await mkdir(bin);
+    await writeFile(join(bin, "npm"), '#!/bin/sh\nprintf "%s\\n" "$@" > "$PUBLISH_TRACE"\n', { mode: 0o700 });
+    const invoke = async () => {
+      await rm(trace, { force: true });
+      return spawnSync("bash", ["-c", script], {
+        cwd: checkout, encoding: "utf8", timeout: 10000,
+        env: { ...process.env, PATH: bin + delimiter + process.env.PATH,
+          PUBLISH_TRACE: trace, RELEASE_TARBALL: "qualified.tgz" },
+      });
+    };
+    const expectBlocked = async () => {
+      const result = await invoke();
+      assert.ifError(result.error);
+      assert.ok(Number.isInteger(result.status) && result.status > 0, result.stderr);
+      await assert.rejects(readFile(trace), { code: "ENOENT" });
+      return result;
+    };
+    const initial = await invoke();
+    assert.ifError(initial.error);
+    assert.equal(initial.status, 0, initial.stderr);
+    assert.equal(await readFile(trace, "utf8"), "publish\nqualified.tgz\n--access\npublic\n--provenance\n");
+    git("-C", writer, "-c", "user.name=Qualification", "-c", "user.email=qualification@example.invalid", "commit", "--allow-empty", "-m", "advance main during qualification");
+    git("-C", writer, "push", "origin", "main");
+    assert.match((await expectBlocked()).stderr, /main changed during release qualification/);
+    git("-C", checkout, "update-ref", "refs/remotes/origin/main", "HEAD");
+    git("-C", checkout, "remote", "set-url", "origin", join(root, "missing.git"));
+    await expectBlocked();
+    git("-C", checkout, "remote", "set-url", "origin", remote);
+    git("--git-dir", remote, "update-ref", "-d", "refs/heads/main");
+    await expectBlocked();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
