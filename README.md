@@ -4,7 +4,7 @@ Web Interactive Flow (WIF) is a small interaction-flow runtime for Web applicati
 
 ## Source and npm status
 
-The current repository source is versioned for the v0.2.0 target-capable wheel ownership boundary. npm publication is a separate release event and must be verified from the registry. The tagged direct-target wheel intent described below is part of v0.2.0; it is not present in the 0.1.0 artifact.
+Published v0.2.0 includes target-capable wheel ownership. Integrated source adds declarations. This v0.3.0 candidate also adds [independent DOM bindings](docs/USAGE.md#independent-dom-bindings). npm publication is a separate release event and must be verified from the registry. The tagged direct-target wheel intent described below is part of v0.2.0; it is not present in the 0.1.0 artifact.
 
 Current source stages handwritten TypeScript declarations for this JavaScript surface. They are available in locally packed candidates only. Published v0.2.0 lacks these declarations and v0.3.0 remains a future release. See [typed usage](docs/USAGE.md#typescript-candidate) and the [public inventory](docs/PUBLIC_API.md#candidate-types).
 
@@ -67,12 +67,13 @@ The package exports are intentionally narrow:
 | Import | Public surface |
 | --- | --- |
 | `web-interactive-flow` | `compileFlowModule`, `createFlowRuntime`, `createFrameScheduler`, `applyWheelNavigationIntent` |
+| `web-interactive-flow/dom` (candidate) | `bindWheelNavigation`, `bindKeyboardNavigation`, `bindPointerNavigation` |
 | `web-interactive-flow/r3f` | `useFlowFrame` |
 | `web-interactive-flow/core.wasm` | Packaged Wasm asset |
 
-There is no `./dom` subpath. Do not deep-import repository files such as `bridge/*` or `adapters/*`.
+Only the candidate adds `./dom`. Do not deep-import repository files such as `bridge/*` or `adapters/*`.
 
-## Wheel navigation in the v0.2.0 source boundary
+## Wheel navigation in the v0.3.0 candidate
 
 The existing `applyWheelNavigationIntent()` helper accepts adjacent intents and a tagged direct target:
 

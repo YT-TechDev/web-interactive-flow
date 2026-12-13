@@ -2,17 +2,18 @@
 
 ## Status
 
-This reference describes the v0.2.0 source boundary and summarizes accepted authority; it does not replace invariants or ADRs. Registry publication is separate from repository source; verify `npm view web-interactive-flow@0.2.0 version` before relying on availability. The tagged direct-target wheel extension is part of v0.2.0 and is not present in 0.1.0.
+This reference describes the v0.3.0 candidate and summarizes accepted authority; it does not replace invariants or ADRs. Registry publication is separate from repository source; verify `npm view web-interactive-flow@0.2.0 version` before relying on availability. The tagged direct-target wheel extension is part of v0.2.0 and is not present in 0.1.0.
 
 ## Package exports
 
 | Import | Export |
 | --- | --- |
 | `web-interactive-flow` | `compileFlowModule`, `createFlowRuntime`, `createFrameScheduler`, `applyWheelNavigationIntent` |
+| `web-interactive-flow/dom` (candidate) | `bindWheelNavigation`, `bindKeyboardNavigation`, `bindPointerNavigation` |
 | `web-interactive-flow/r3f` | `useFlowFrame` |
 | `web-interactive-flow/core.wasm` | Packaged Wasm asset |
 
-There is no `./dom` export. Repository paths under `bridge/` and `adapters/` are not public package imports. Do not deep-import them.
+ADR-0030 authorizes the candidate DOM entry only. Repository paths under `bridge/` and `adapters/` are not public package imports. Do not deep-import them.
 
 ## Candidate types
 
@@ -24,6 +25,17 @@ Source and local candidates add ESM declarations to the published v0.2.0 JavaScr
 - `FlowModule` connects acquisition to construction. A platform Module can be structurally empty. Runtime checks still establish compatibility.
 
 The R3F entry types only `useFlowFrame`. Its snapshot type comes from the root. The Wasm subpath remains an asset without a JavaScript default export guarantee. See [typed usage](USAGE.md#typescript-candidate).
+
+## DOM navigation bindings
+
+Published v0.2.0 lacks this entry. The v0.3.0 candidate adds two type exports, `BindingCleanup = () => void` and `NavigationIntent<Phase extends string>` (see [examples](USAGE.md#independent-dom-bindings)). Only this entry requires DOM declarations. Import executes without reading DOM globals. Binding uses the local platform's Web IDL getters to check events, including same-origin foreign events. Missing interfaces and same-name generic events do not reach policy. Synthetic input is eligible. Callers can check `isTrusted`.
+
+- `bindWheelNavigation({ target, runtime, resolveIntent, onDisposition?, preventDefault? })` observes `wheel`. Keyboard uses the same options with `bindKeyboardNavigation` and `keydown`. Both default prevention to true even with explicit undefined. Enabled Wheel is non-passive. After acceptance, attempt prevention if cancelable, then synchronous feedback even if prevention failed. Rejection only receives feedback. Actual cancellation depends on the host. Same-binding nesting drops. Faults leave resolver lifetime with the caller.
+- `bindPointerNavigation({ target, runtime, policy })` observes pointerdown, pointermove, pointerup and pointercancel without suppression. Supply a fresh exclusive session with synchronous `handle(event)`, `abort()` and optional `onDisposition(intent, result)`. Each binding owns its session from installation after validation. A fault in policy, proposal, Runtime lookup or invocation, result validation or feedback permanently closes the binding. This includes unknown targets and disposed Runtimes. Nested delivery also closes it and reports at the outer listener. Abort runs once after active work unwinds. Even successful abort cannot guarantee repair. Replace with a fresh session and require a fresh gesture. Ordinary acceptance and rejection both permit later proposals. Policy owns any per-gesture limit.
+
+Resolvers and handlers decline with null or undefined. Otherwise one proposal issues one call. `"next"` and `"previous"` invoke their namesakes. `{ type: "target", target: phase }` calls `goTo(phase)` even for empty or reserved strings. Supply all operations the policy can propose. The Runtime determines the phase domain. Narrow distinct-domain unions before binding. Only Runtime validates membership and decides eligibility. Only `"accepted"` and `"rejected"` reach optional synchronous feedback, with the actual dispatched value. Invalid results and exceptions yield no invented disposition or rollback. A host error cannot change a valid result.
+
+Each call returns synchronous idempotent cleanup. Installation is inert until complete. Failed installation unwinds all attempted registrations and any owned session. Cleanup closes before removing listeners, including on a detached target. Residual callbacks stay inert. Closure before Runtime entry prevents the request. After entry the original transaction drains outstanding effects and feedback without replay to a replacement. Report the first failure, including null or undefined. Idle cleanup reports directly. In-flight Pointer release errors report at the outer listener. Native DOM reports listener exceptions through the host. Structural dispatchers may propagate them.
 
 ## createFlowRuntime
 
@@ -119,9 +131,9 @@ Call `scheduler.stop()` for the scheduler owned by the caller and `runtime.dispo
 
 ## Non-public and deferred
 
-- No `./dom` export or public internal DOM listener implementation.
+- Internal adapters and composed hosts remain private.
 - No package deep imports into `bridge/*` or `adapters/*`.
-- No public pointer recognizer/listener API or public keyboard listener API.
+- No public Pointer recognizer, gesture defaults or arbitration.
 - No Provider/context contract.
 - No universal browser, bundler, or package-manager compatibility claim.
 - No final Wasm ABI or serialization promise beyond accepted evidence.

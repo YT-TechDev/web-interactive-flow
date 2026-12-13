@@ -1008,3 +1008,7 @@ Equivalent core input should produce equivalent selected phase, lifecycle, raw p
 Hosts are not required to use the same easing or produce identical visual effects.
 
 Differences caused by host event systems, timestamp normalization epochs, scheduling policy, or presentation policy must be documented as host behavior, not hidden as core differences.
+
+## Public DOM entry for the v0.3.0 candidate
+
+ADR-0030 extends the original distribution boundary with three independent bindings in `./dom`. Earlier listener and recognizer sections describe internal modules. They retain their narrower policies. See [public lifecycle](PUBLIC_API.md#dom-navigation-bindings). The host supplies each target, mapping and exclusive Pointer session. It owns focus, native actions beyond eligible Wheel/Keyboard prevention, replacement, scheduling and disposal. Runtime remains the only semantic authority. Overlap has no implicit arbitration.

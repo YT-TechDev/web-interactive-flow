@@ -28,6 +28,7 @@ const PACKAGE_VERSION = "0.0.0-qualification";
 const R3F_PEER_VERSION = "9.8.0";
 
 const EXPECTED_PRODUCTION_PATHS = [
+  "dom.mjs",
   "bridge/runtime.mjs",
   "bridge/module_compiler.mjs",
   "bridge/frame_scheduler.mjs",
@@ -55,8 +56,10 @@ const EXPECTED_R3F_FACADE =
 
 const EXPECTED_MANIFEST_FILES = [
   "index.d.mts",
+  "dom.d.mts",
   "r3f.d.mts",
   "index.mjs",
+  "dom.mjs",
   "r3f.mjs",
   "bridge/",
   "adapters/",
@@ -178,11 +181,12 @@ test("K01-K10: local packed artifact preserves host isolation and provenance", a
       url: "https://github.com/YT-TechDev/web-interactive-flow/issues",
     });
     assert.deepEqual(manifest.publishConfig, { access: "public" });
-    for (const key of [".", "./r3f"]) {
+    for (const key of [".", "./r3f", "./dom"]) {
       assert.deepEqual(Object.keys(manifest.exports[key]), ["types", "default"]);
     }
     assert.deepEqual(manifest.exports, {
       ".": { types: "./index.d.mts", default: "./index.mjs" },
+      "./dom": { types: "./dom.d.mts", default: "./dom.mjs" },
       "./r3f": { types: "./r3f.d.mts", default: "./r3f.mjs" },
       "./core.wasm": "./core.wasm",
     });

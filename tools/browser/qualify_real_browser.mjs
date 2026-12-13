@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { once } from "node:events";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
@@ -105,6 +106,56 @@ async function webdriverRequest(
   }
 
   return payload.value;
+}
+
+async function qualifyNativeScroll(sessionId, deadline) {
+  const post = (route, body) => webdriverRequest("POST", `/session/${sessionId}/${route}`,
+    body, remainingRequestTimeout(deadline));
+  for (const type of ["wheel", "keydown"]) {
+    for (const mode of ["rejected", "accepted", "disabled", "cleanup"]) {
+      await post("execute/sync", {
+        script: "return window.prepareScroll(...arguments);", args: [type, mode],
+      });
+      const action = type === "wheel" ? {
+        type: "wheel", id: "wheel", actions: [
+          { type: "scroll", x: 90, y: 90, deltaX: 0, deltaY: 160, duration: 0 },
+        ],
+      } : {
+        type: "key", id: "keyboard", actions: [
+          { type: "keyDown", value: "\uE00F" }, { type: "keyUp", value: "\uE00F" },
+        ],
+      };
+      await post("actions", { actions: [action] });
+      const trace = await post("execute/sync", {
+        script: "return window.finishScroll();", args: [],
+      });
+      console.log("Trusted native scroll", JSON.stringify(trace));
+      const suppressed = mode === "accepted";
+      const result = mode === "rejected" ? "rejected" : "accepted";
+      const inactive = mode === "cleanup";
+      assert.equal(trace.type, type);
+      assert.equal(trace.mode, mode);
+      assert.equal(trace.preventDefault, mode !== "disabled");
+      assert.equal(trace.events.length, 1);
+      const [event] = trace.events;
+      assert.equal(event.isTrusted, true);
+      assert.equal(event.focused, true);
+      assert.equal(event.action, type === "wheel" ? 160 : "PageDown");
+      assert.equal(event.initialPrevented, false);
+      if (suppressed) assert.equal(event.cancelable, true);
+      assert.deepEqual(trace.requests, inactive ? [] : [{ result, preventedAtReturn: false }]);
+      assert.deepEqual(trace.feedback, inactive ? [] : [
+        { intent: "next", result, prevented: suppressed },
+      ]);
+      assert.equal(trace.defaultPrevented, suppressed);
+      assert.equal(trace.before.selected, "A");
+      assert.equal(trace.before.locked, mode === "rejected");
+      if (inactive || result === "rejected") assert.deepEqual(trace.after, trace.before);
+      else assert.equal(trace.after.selected, "B");
+      assert.equal(trace.moved, !suppressed);
+      assert.ok(suppressed ? trace.end === trace.start : trace.end > trace.start);
+    }
+  }
 }
 
 async function waitForDriver(deadline) {
@@ -263,6 +314,26 @@ async function main() {
       const status = observed?.qualification;
 
       if (status?.state === "pass") {
+        await webdriverRequest("POST", `/session/${sessionId}/actions`, {
+          actions: [{
+            type: "pointer", id: "finger", parameters: { pointerType: "touch" },
+            actions: [
+              { type: "pointerMove", x: 90, y: 260, duration: 0 },
+              { type: "pointerDown", button: 0 },
+              { type: "pointerMove", x: 90, y: 80, duration: 250 },
+              { type: "pointerUp", button: 0 },
+            ],
+          }],
+        }, remainingRequestTimeout(qualificationDeadline));
+        const touch = await webdriverRequest("POST", `/session/${sessionId}/execute/sync`, {
+          script: "return window.readTouch();",
+          args: [],
+        }, remainingRequestTimeout(qualificationDeadline));
+        if (touch[0] !== "pointerdown" || touch.slice(-2).join() !== "pointercancel,abort") {
+          throw new Error("Missing trusted touch cancellation or teardown: " + touch);
+        }
+        console.log("Installed DOM bindings PASS, trusted touch:", touch);
+        await qualifyNativeScroll(sessionId, qualificationDeadline);
         const domEvidence = assertDomQualificationEvidence(observed?.dom);
         console.log(
           "Real-browser WIF qualification PASS:",

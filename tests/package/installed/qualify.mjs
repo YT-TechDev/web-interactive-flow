@@ -52,7 +52,7 @@ function verify(dir) {
   const pkg = json(join(installed, "package.json"));
   assert.equal(pkg.name, name);
   assert.equal(pkg.version, version);
-  for (const key of [".", "./r3f"]) {
+  for (const key of [".", "./r3f", "./dom"]) {
     assert.deepEqual(Object.keys(pkg.exports[key]), ["types", "default"]);
   }
   console.log("Verified", dir, name, version);
@@ -64,7 +64,7 @@ function install(dir, tarball) {
 }
 
 const denied = [
-  "dom", "package.json", "index.mjs", "r3f.mjs", "core/abi", "bridge/abi.mjs",
+  "dom.mjs", "dom/policy", "package.json", "index.mjs", "r3f.mjs", "core/abi", "bridge/abi.mjs",
   "adapters/dom/wheel_listener.mjs", ...DECLARATIONS,
   ...EXPECTED_PACKED_FILES.filter(file => file.includes("/") && file.endsWith(".mjs")),
 ];
@@ -91,6 +91,8 @@ for (const path of ${JSON.stringify(denied)}) {
     { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
 }
 const { packageRoot: api, wasmBytes: bytes } = await loadPublicArtifact();
+assert.deepEqual(Object.keys(await import("web-interactive-flow/dom")),
+  ["bindKeyboardNavigation", "bindPointerNavigation", "bindWheelNavigation"]);
 const native = await WebAssembly.compile(bytes);
 const external = api.createFlowRuntime(native, CONFIG);
 external.dispose();
@@ -152,6 +154,7 @@ function matrix(tarball) {
   const source = join(root, "tests/types");
   for (const file of readdirSync(source).filter(f => f.endsWith(".mts"))) {
     const contents = read(join(source, file))
+      .replaceAll("../../dom.mjs", name + "/dom")
       .replaceAll("../../adapters/r3f/use_flow_frame.mjs", name + "/r3f")
       .replaceAll(/\.\.\/\.\.\/bridge\/\w+\.mjs/g, name)
       .replace('new URL("../../_build/wasm/debug/build/core/core.wasm", import.meta.url)',
@@ -160,6 +163,20 @@ function matrix(tarball) {
     writeFileSync(join(types, file), contents);
   }
   copyFileSync(join(here, "public.mts"), join(types, "public.mts"));
+  // Check type-only names as well as values, including accidental re-exports.
+  writeFileSync(join(types, "exports.mjs"), `
+import assert from "node:assert/strict";
+import ts from "typescript";
+const file = "node_modules/web-interactive-flow/dom.d.mts";
+const program = ts.createProgram([file], { module: ts.ModuleKind.NodeNext });
+const checker = program.getTypeChecker();
+const entry = checker.getSymbolAtLocation(program.getSourceFile(file));
+assert.deepEqual(checker.getExportsOfModule(entry).map(s => s.name).sort(), [
+  "BindingCleanup", "NavigationIntent",
+  "bindKeyboardNavigation", "bindPointerNavigation", "bindWheelNavigation",
+]);
+`);
+  run(types, process.execPath, "exports.mjs");
   const base = json(join(source, "base.json"));
   for (const mode of ["browser", "bundler", "node", "bare"]) {
     const config = json(join(source, mode + ".json"));
@@ -199,9 +216,18 @@ function matrix(tarball) {
         copyFileSync(join(types, file), join(dir, file));
       }
     }
+    writeFileSync(join(dir, "missing-dom.json"), JSON.stringify({
+      extends: "./bare.json", files: ["dom.mts"],
+    }));
+    assert.match(diagnostics(dir, bin, "missing-dom.json"),
+      /dom.d.mts.*TS2304: Cannot find name 'WheelEvent'/);
     for (const mode of ["browser", "bundler", "node", "bare"]) {
       const files = run(dir, process.execPath, bin, "-p", mode + ".json", "--listFiles");
       for (const file of DECLARATIONS) {
+        if (file === "dom.d.mts" && ["node", "bare"].includes(mode)) {
+          assert.ok(!files.includes(join(dir, "node_modules", name, file)));
+          continue;
+        }
         assert.ok(files.includes(join(dir, "node_modules", name, file)), file);
       }
       console.log(mode, "PASS");
@@ -237,6 +263,8 @@ try {
   const digest = hash(tarball);
   console.log(name, version, process.version, "npm", run(temp, "npm", "-v").trim(),
     digest, "sha512-" + hash(tarball, "sha512", "base64"), statSync(tarball).size);
+  console.log("Unpacked bytes", EXPECTED_PACKED_FILES.reduce(
+    (total, file) => total + statSync(join(stage, file)).size, 0));
   for (const file of EXPECTED_PACKED_FILES) {
     console.log(hash(join(stage, file)), statSync(join(stage, file)).size, file);
   }

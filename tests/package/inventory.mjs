@@ -1,5 +1,6 @@
 export const DECLARATIONS = [
   "index.d.mts",
+  "dom.d.mts",
   "r3f.d.mts",
   "bridge/runtime.d.mts",
   "bridge/module_compiler.d.mts",
@@ -25,5 +26,6 @@ export const EXPECTED_PACKED_FILES = [
   "docs/USAGE.md",
   "index.mjs",
   "package.json",
+  "dom.mjs",
   "r3f.mjs",
 ].sort();

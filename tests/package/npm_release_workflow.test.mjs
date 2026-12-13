@@ -110,7 +110,7 @@ test("Both workflows qualify installed declarations before publication", async (
   const ci = await readFile(new URL("../../.github/workflows/moonbit-wasm.yml", import.meta.url), "utf8");
   const command = "node tests/package/installed/qualify.mjs";
   assert.ok(ci.includes("run: " + command + "\n"));
-  for (const entry of ["index", "r3f"]) {
+  for (const entry of ["index", "r3f", "dom"]) {
     assert.ok(release.includes(`{ types: "./${entry}.d.mts", default: "./${entry}.mjs" }`));
   }
   assert.ok(release.includes('assert.deepEqual(Object.keys(manifest.exports[key]), ["types", "default"])'));

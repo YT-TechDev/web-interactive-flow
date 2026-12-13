@@ -19,6 +19,7 @@ const PACKAGE_BUGS_URL =
   "https://github.com/YT-TechDev/web-interactive-flow/issues";
 
 const PRODUCTION_COPY_PATHS = [
+  "dom.mjs",
   "bridge/runtime.mjs",
   "bridge/module_compiler.mjs",
   "bridge/frame_scheduler.mjs",
@@ -83,6 +84,7 @@ export async function stagePackageArtifact({
 
   for (const relativePath of [
     "index.d.mts",
+    "dom.d.mts",
     "r3f.d.mts",
     "bridge/runtime.d.mts",
     "bridge/module_compiler.d.mts",
@@ -120,13 +122,16 @@ export async function stagePackageArtifact({
     },
     exports: {
       ".": { types: "./index.d.mts", default: "./index.mjs" },
+      "./dom": { types: "./dom.d.mts", default: "./dom.mjs" },
       "./r3f": { types: "./r3f.d.mts", default: "./r3f.mjs" },
       "./core.wasm": "./core.wasm",
     },
     files: [
       "index.d.mts",
+      "dom.d.mts",
       "r3f.d.mts",
       "index.mjs",
+      "dom.mjs",
       "r3f.mjs",
       "bridge/",
       "adapters/",

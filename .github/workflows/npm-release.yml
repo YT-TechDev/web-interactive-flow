@@ -134,11 +134,12 @@ jobs:
             "git+https://github.com/YT-TechDev/web-interactive-flow.git",
           );
           assert.equal(manifest.publishConfig?.access, "public");
-          for (const key of [".", "./r3f"]) {
+          for (const key of [".", "./r3f", "./dom"]) {
             assert.deepEqual(Object.keys(manifest.exports[key]), ["types", "default"]);
           }
           assert.deepEqual(manifest.exports, {
             ".": { types: "./index.d.mts", default: "./index.mjs" },
+            "./dom": { types: "./dom.d.mts", default: "./dom.mjs" },
             "./r3f": { types: "./r3f.d.mts", default: "./r3f.mjs" },
             "./core.wasm": "./core.wasm",
           });
