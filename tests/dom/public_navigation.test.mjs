@@ -439,3 +439,143 @@ for (const [bind, type, Input] of [
     stop();
   });
 }
+
+// WIF-2CQ-F01: count at the operation boundary. An exception alone cannot
+// distinguish an invalid shape from Runtime validation of an invalid value.
+for (const [type, Input, bind] of [
+  ["wheel", WheelEvent, bindWheelNavigation],
+  ["keydown", KeyboardEvent, bindKeyboardNavigation],
+  ["pointermove", PointerEvent, bindPointerNavigation],
+]) {
+  const pointer = type === "pointermove";
+
+  function observe(intent, goTo) {
+    const target = new Target();
+    const calls = [];
+    const feedback = [];
+    let aborts = 0;
+    let resolutions = 0;
+    const event = new Input(type, { cancelable: true });
+    const resolve = () => { resolutions++; return intent; };
+    const onDisposition = (proposal, result) => feedback.push([proposal, result]);
+    const runtime = {
+      goTo(...args) {
+        calls.push(args);
+        return goTo(...args);
+      },
+    };
+    const stop = pointer
+      ? bind({ target, runtime, policy: {
+        handle: resolve, onDisposition, abort() { aborts++; },
+      } })
+      : bind({ target, runtime, resolveIntent: resolve, onDisposition });
+    return {
+      calls, feedback, stop,
+      send() { target.send(type, event); },
+      checkLifetime(fault, closed = pointer && fault) {
+        assert.equal(event.defaultPrevented, !pointer && feedback[0]?.[1] === "accepted");
+        assert.equal(aborts, Number(pointer && fault));
+        assert.equal(target.listeners.has(type), !closed);
+        assert.equal(resolutions, 1);
+        stop();
+        assert.equal(aborts, Number(pointer));
+      },
+    };
+  }
+
+  for (const value of ["", "next", "previous", "A", "unknown", 42, null, undefined, {}]) {
+    test(`${type} passes one exact argument to Runtime for ${JSON.stringify(value)}`, () => {
+      const phases = ["A", "", "next", "previous"];
+      const real = flow(phases);
+      const before = real.getSnapshot();
+      const intent = { type: "target", target: value };
+      const binding = observe(intent, real.goTo);
+      const invalid = !phases.includes(value);
+      if (invalid) {
+        assert.throws(binding.send, /unknown phase identity/);
+        assert.deepEqual(real.getSnapshot(), before);
+        assert.deepEqual(binding.feedback, []);
+      } else {
+        binding.send();
+        assert.equal(real.getSnapshot().selected, value);
+        assert.deepEqual(binding.feedback, [[intent, value === "A" ? "rejected" : "accepted"]]);
+      }
+      assert.deepEqual(binding.calls, [[value]]);
+      assert.equal(binding.calls[0][0], value);
+      binding.checkLifetime(invalid);
+      real.dispose();
+    });
+  }
+
+  for (const [label, intent, failure] of [
+    ["absent", { type: "target" }, TypeError],
+    ["inherited", Object.assign(Object.create({ target: "B" }), { type: "target" }), TypeError],
+    ["invalid tag", { type: "other", get target() { throw null; } }, TypeError],
+    ["throwing tag", { get type() { throw null; }, target: "B" }, null],
+    ["throwing target", { type: "target", get target() { throw undefined; } }, undefined],
+  ]) {
+    test(`${type} shape failure before entry: ${label}`, () => {
+      const binding = observe(intent, assert.fail);
+      if (failure === TypeError) assert.throws(binding.send, TypeError);
+      else throws(binding.send, failure);
+      assert.deepEqual(binding.calls, []);
+      assert.deepEqual(binding.feedback, []);
+      binding.checkLifetime(true);
+    });
+  }
+
+  test(type + " tagged array with an own target follows the root object check", () => {
+    const intent = Object.assign([], { type: "target", target: "B" });
+    const binding = observe(intent, () => "accepted");
+    binding.send();
+    assert.deepEqual(binding.calls, [["B"]]);
+    assert.deepEqual(binding.feedback, [[{ type: "target", target: "B" }, "accepted"]]);
+    binding.checkLifetime(false);
+  });
+
+  for (const result of ["accepted", "rejected"]) {
+    test(`${type} snapshots the argument once for structural ${result}`, () => {
+      const original = {};
+      let reads = 0;
+      const intent = { type: "target", get target() { reads++; return original; } };
+      const binding = observe(intent, () => {
+        Object.defineProperty(intent, "target", { value: "changed" });
+        intent.type = "other";
+        return result;
+      });
+      binding.send();
+      assert.equal(reads, 1);
+      assert.deepEqual(binding.calls, [[original]]);
+      assert.equal(binding.calls[0][0], original);
+      assert.deepEqual(binding.feedback, [[{ type: "target", target: original }, result]]);
+      assert.equal(binding.feedback[0][0].target, original);
+      binding.checkLifetime(false);
+    });
+  }
+
+  for (const property of ["type", "target"]) {
+    for (const nested of [false, true]) {
+      test(`${type} ${nested ? "nesting" : "cleanup"} in ${property} getter`, () => {
+        const intent = { type: "target", target: "B" };
+        let returned = false;
+        Object.defineProperty(intent, property, {
+          get() {
+            if (nested) binding.send();
+            else binding.stop();
+            returned = true;
+            return property === "type" ? "target" : "B";
+          },
+        });
+        const binding = observe(intent, () => "accepted");
+        if (nested && pointer) assert.throws(binding.send, /Reentrant/);
+        else binding.send();
+        assert.equal(returned, true);
+        const entered = nested && !pointer;
+        assert.deepEqual(binding.calls, entered ? [["B"]] : []);
+        assert.deepEqual(binding.feedback, entered ?
+          [[{ type: "target", target: "B" }, "accepted"]] : []);
+        binding.checkLifetime(!entered, !entered);
+      });
+    }
+  }
+}

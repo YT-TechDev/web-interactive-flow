@@ -18,9 +18,10 @@ function admits(getter, event) {
 
 function proposal(value) {
   if (value === "next" || value === "previous") return value;
-  if (value && typeof value === "object" && value.type === "target") {
-    const target = value.target;
-    if (typeof target === "string") return { type: "target", target };
+  if (value && typeof value === "object" && value.type === "target" &&
+      Object.hasOwn(value, "target")) {
+    // Match the root helper's shape check. Runtime.goTo validates the value.
+    return { type: "target", target: value.target };
   }
   throw new TypeError("Invalid navigation intent");
 }
