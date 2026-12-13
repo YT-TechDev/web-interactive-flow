@@ -77,6 +77,9 @@ jobs:
       - name: Test DOM wheel ownership
         run: node --test tests/bridge/wheel_ownership.test.mjs
 
+      - name: Qualify public DOM navigation transactions
+        run: node --test tests/dom/public_navigation.test.mjs
+
       - name: Qualify production DOM wheel listener
         run: node --test tests/dom/wheel_listener.test.mjs
 
