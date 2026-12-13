@@ -7,6 +7,7 @@ function check(condition, label) {
 }
 
 export function exerciseBindings(createRuntime) {
+  window.prepareScroll = (type, mode) => prepareScroll(createRuntime, type, mode);
   const runtime = createRuntime({
     phases: ["A", "B", "C"], initial: "A", transitionDuration: 10, cooldown: 0,
   });
@@ -100,7 +101,98 @@ export function awaitTouch(createRuntime) {
   });
   window.readTouch = () => {
     scroller.dispatchEvent(new PointerEvent("pointermove"));
+    scroller.remove();
     runtime.dispose();
     return trace;
+  };
+}
+
+// Each WebDriver action gets a fresh scroll range and a real, unticked Runtime.
+async function prepareScroll(createRuntime, type, mode) {
+  const surface = document.createElement("div");
+  surface.tabIndex = 0;
+  surface.style.cssText = "position:fixed;left:0;top:0;width:300px;height:240px;" +
+    "overflow-y:scroll;scroll-behavior:auto;overscroll-behavior:contain;z-index:20";
+  const content = document.createElement("div");
+  content.style.height = "2400px";
+  surface.append(content);
+  document.body.append(surface);
+  surface.focus({ preventScroll: true });
+
+  const runtime = createRuntime({
+    phases: ["A", "B"], initial: "A", transitionDuration: 100, cooldown: 0,
+  });
+  if (mode === "rejected") runtime.lock();
+  const preventDefault = mode !== "disabled";
+  const trace = {
+    type, mode, preventDefault, before: runtime.getSnapshot(),
+    events: [], requests: [], feedback: [],
+  };
+  let input;
+  // Passive observation must leave native scrolling available after cleanup.
+  surface.addEventListener(type, event => {
+    input = event;
+    trace.events.push({
+      isTrusted: event.isTrusted, cancelable: event.cancelable,
+      focused: document.activeElement === surface, initialPrevented: event.defaultPrevented,
+      action: type === "wheel" ? event.deltaY : event.key,
+    });
+  }, { passive: true });
+  const bind = type === "wheel" ? bindWheelNavigation : bindKeyboardNavigation;
+  const stop = bind({
+    target: surface, preventDefault,
+    runtime: {
+      next() {
+        const result = runtime.next();
+        trace.requests.push({ result, preventedAtReturn: input.defaultPrevented });
+        return result;
+      },
+    },
+    resolveIntent(event) {
+      const forward = type === "wheel" ? event.deltaY > 0 : event.key === "PageDown";
+      return forward ? "next" : null;
+    },
+    onDisposition(intent, result) {
+      trace.feedback.push({ intent, result, prevented: input.defaultPrevented });
+    },
+  });
+  if (mode === "cleanup") stop();
+
+  // Let registration and the new hit-test region reach the compositor.
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  await frame();
+  await frame();
+  trace.start = surface.scrollTop;
+  trace.range = surface.scrollHeight - surface.clientHeight;
+  check(surface.contains(document.elementFromPoint(90, 90)) &&
+    document.activeElement === surface && trace.start === 0 && trace.range >= 480,
+    "Invalid scroll control");
+  window.finishScroll = async () => {
+    const start = performance.now();
+    let previous = trace.start;
+    let changed = start;
+    let moved = false;
+    while (performance.now() - start < 4000) {
+      await frame();
+      const now = performance.now();
+      const current = surface.scrollTop;
+      if (current !== previous) {
+        changed = now;
+        moved = true;
+        previous = current;
+      }
+      if (input && (mode === "accepted" || moved) &&
+          now - start >= 400 && now - changed >= 150) {
+        trace.end = current;
+        trace.moved = moved;
+        trace.defaultPrevented = input.defaultPrevented;
+        trace.after = runtime.getSnapshot();
+        stop();
+        runtime.dispose();
+        surface.remove();
+        return trace;
+      }
+    }
+    throw new Error("Scroll did not settle: " + JSON.stringify(trace));
   };
 }
