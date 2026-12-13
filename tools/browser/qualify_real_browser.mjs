@@ -263,6 +263,25 @@ async function main() {
       const status = observed?.qualification;
 
       if (status?.state === "pass") {
+        await webdriverRequest("POST", `/session/${sessionId}/actions`, {
+          actions: [{
+            type: "pointer", id: "finger", parameters: { pointerType: "touch" },
+            actions: [
+              { type: "pointerMove", x: 90, y: 260, duration: 0 },
+              { type: "pointerDown", button: 0 },
+              { type: "pointerMove", x: 90, y: 80, duration: 250 },
+              { type: "pointerUp", button: 0 },
+            ],
+          }],
+        }, remainingRequestTimeout(qualificationDeadline));
+        const touch = await webdriverRequest("POST", `/session/${sessionId}/execute/sync`, {
+          script: "return window.readTouch();",
+          args: [],
+        }, remainingRequestTimeout(qualificationDeadline));
+        if (touch[0] !== "pointerdown" || touch.slice(-2).join() !== "pointercancel,abort") {
+          throw new Error("Missing trusted touch cancellation or teardown: " + touch);
+        }
+        console.log("Installed DOM bindings PASS, trusted touch:", touch);
         const domEvidence = assertDomQualificationEvidence(observed?.dom);
         console.log(
           "Real-browser WIF qualification PASS:",

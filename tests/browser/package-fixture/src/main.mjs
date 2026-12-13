@@ -1,3 +1,5 @@
+import { bindKeyboardNavigation } from "web-interactive-flow/dom";
+import { exerciseBindings, awaitTouch } from "./dom.mjs";
 import wasmUrl from "web-interactive-flow/core.wasm?url";
 import {
   applyWheelNavigationIntent,
@@ -33,6 +35,8 @@ try {
   // The application owns both URL resolution and fetch; WIF only consumes Response.
   const module = await compileFlowModule(fetch(wasmUrl));
   const createRuntime = (config) => createFlowRuntime(module, config);
+  exerciseBindings(createRuntime);
+  awaitTouch(createRuntime);
   runtime = createRuntime({
     phases: ["A", "B"],
     initial: "A",
@@ -74,6 +78,7 @@ try {
     targetRuntime.dispose();
   }
 
+  const stopInput = bindKeyboardNavigation({ target: document, runtime, resolveIntent: () => null });
   scheduler = createFrameScheduler({
     runtime,
     requestFrame: window.requestAnimationFrame.bind(window),
@@ -83,6 +88,7 @@ try {
         observerCount += 1;
         latestOutput.textContent = JSON.stringify(snapshot);
         if (firstSnapshot === undefined) {
+          stopInput();
           firstSnapshot = snapshot;
           firstOutput.textContent = JSON.stringify(snapshot);
           // selected is the semantic accepted destination; it is not visual occupancy.
@@ -103,4 +109,5 @@ try {
     },
   });
   scheduler.start();
+
 } catch (error) { fail(error); }
