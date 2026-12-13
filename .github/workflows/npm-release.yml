@@ -208,4 +208,17 @@ jobs:
           fi
 
       - name: Publish exact qualified tarball
-        run: npm publish "$RELEASE_TARBALL" --access public --provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Owner must keep main unchanged until publication completes.
+          # The final fetch narrows, but cannot eliminate, the cross-system race.
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          tag_commit="$(git rev-parse --verify HEAD^{commit})"
+          main_commit="$(git rev-parse --verify refs/remotes/origin/main^{commit})"
+          if [[ "$tag_commit" != "$main_commit" ]]; then
+            echo "main changed during release qualification; refusing publication" >&2
+            printf 'tag commit: %s\nmain commit: %s\n' "$tag_commit" "$main_commit" >&2
+            exit 1
+          fi
+          npm publish "$RELEASE_TARBALL" --access public --provenance
