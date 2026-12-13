@@ -1,6 +1,6 @@
 # Usage
 
-This practical guide describes the v0.2.0 source boundary, including the target-capable wheel ownership extension. For an export summary and ownership matrix, see [PUBLIC_API.md](PUBLIC_API.md). Registry publication is separate from repository source; verify `npm view web-interactive-flow@0.2.0 version` before relying on availability. The tagged direct-target extension is part of v0.2.0 and is not present in 0.1.0.
+This practical guide describes the v0.3.0 candidate, including the target-capable wheel ownership extension. For an export summary and ownership matrix, see [PUBLIC_API.md](PUBLIC_API.md). Registry publication is separate from repository source; verify `npm view web-interactive-flow@0.2.0 version` before relying on availability. The tagged direct-target extension is part of v0.2.0 and is not present in 0.1.0.
 
 ## TypeScript candidate
 
@@ -70,7 +70,7 @@ import { useFlowFrame } from "web-interactive-flow/r3f";
 import wasmUrl from "web-interactive-flow/core.wasm?url";
 ~~~
 
-The root exposes the four named functions shown above. The `./r3f` subpath exposes only `useFlowFrame`; `./core.wasm` exposes the packaged Wasm asset. There is no `./dom` subpath. Repository files under `bridge/` and `adapters/` are not public imports, and package deep imports are unsupported.
+The root exposes the four named functions shown above. The `./r3f` subpath exposes only `useFlowFrame`; `./core.wasm` exposes the packaged Wasm asset. Only the candidate adds `./dom`. Repository files under `bridge/` and `adapters/` are not public imports, and package deep imports are unsupported.
 
 The `?url` Wasm import is qualified for the current Vite fixture only. It is not a universal bundler guarantee.
 
@@ -222,7 +222,7 @@ A different host may advance time explicitly with `runtime.tick(dt)`. The curren
 
 ## Wheel ownership helper
 
-The v0.2.0 source boundary extends `applyWheelNavigationIntent()` to accept one normalized intent:
+The v0.3.0 candidate extends `applyWheelNavigationIntent()` to accept one normalized intent:
 
 ~~~js
 const normalizedIntents = [
@@ -293,7 +293,54 @@ The directly qualified evidence covers one exact Vite package-consumer path, a r
 - broad @react-three/fiber compatibility beyond the directly qualified 9.8.0 fixture;
 - CommonJS/dual-package support, SSR, or React Server Components support;
 - a final Wasm ABI or serialization format;
-- a public DOM listener, pointer, or keyboard API;
+- a composed input host or Pointer recognizer;
 - stable semver compatibility beyond directly qualified evidence.
 
 For deeper authority, see [INVARIANTS](https://github.com/YT-TechDev/web-interactive-flow/blob/main/docs/INVARIANTS.md), [ADRs](https://github.com/YT-TechDev/web-interactive-flow/tree/main/docs/adr), [ARCHITECTURE](https://github.com/YT-TechDev/web-interactive-flow/blob/main/docs/ARCHITECTURE.md), [HOST_BOUNDARIES](https://github.com/YT-TechDev/web-interactive-flow/blob/main/docs/HOST_BOUNDARIES.md), and [TESTING](https://github.com/YT-TechDev/web-interactive-flow/blob/main/docs/TESTING.md). This guide summarizes the repository authority; it does not override it.
+
+## Independent DOM bindings
+
+Use the locally packed v0.3.0 candidate and include the TypeScript DOM library. Published v0.2.0 has no DOM entry. This example takes separate caller-selected surfaces and an already running flow. The Pointer surface is an application-specific shortcut on release.
+
+~~~ts
+import type { FlowRuntime } from "web-interactive-flow";
+import {
+  bindKeyboardNavigation, bindPointerNavigation, bindWheelNavigation,
+  type BindingCleanup, type NavigationIntent,
+} from "web-interactive-flow/dom";
+
+function connect(runtime: FlowRuntime<"home" | "about">,
+                 wheel: HTMLElement, keys: HTMLElement, pad: HTMLElement): BindingCleanup {
+  const stopWheel = bindWheelNavigation({
+    target: wheel, runtime,
+    resolveIntent: e => e.deltaY > 0 ? "next" : e.deltaY < 0 ? "previous" : null,
+  });
+  const stopKeys = bindKeyboardNavigation({
+    target: keys, runtime,
+    resolveIntent: e => e.key === "Home" ? { type: "target", target: "home" } : null,
+    onDisposition: (intent, result) => console.log(intent, result),
+  });
+  let active: number | undefined;
+  const stopPad = bindPointerNavigation({
+    target: pad, runtime,
+    policy: {
+      handle(e): NavigationIntent<"home" | "about"> | null {
+        if (e.type === "pointerdown" && e.isPrimary) active = e.pointerId;
+        if (active !== e.pointerId) return null;
+        if (e.type === "pointercancel") active = undefined;
+        if (e.type !== "pointerup") return null;
+        active = undefined;
+        return { type: "target", target: "about" };
+      },
+      abort() { active = undefined; },
+    },
+  });
+  return () => {
+    try { stopPad(); } finally {
+      try { stopKeys(); } finally { stopWheel(); }
+    }
+  };
+}
+~~~
+
+Keep each cleanup as soon as setup succeeds and unwind earlier bindings if later setup can fail. Detaching elements does not clean them up. Choose focus, native control exclusions, capture, CSS, accessibility and any resolver timers in your app. Independent bindings can both issue requests, even after prevention. Replace an old listener before installing another on the same surface. Keep the scheduler and Runtime under separate ownership. See the [fault and feedback rules](PUBLIC_API.md#dom-navigation-bindings) before replacing a failed Pointer session.

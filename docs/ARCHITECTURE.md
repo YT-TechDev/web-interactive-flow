@@ -90,6 +90,9 @@ package root
   -> createFrameScheduler
   -> applyWheelNavigationIntent
 
+package ./dom (ADR-0030 candidate)
+  -> bindWheelNavigation, bindKeyboardNavigation, bindPointerNavigation
+
 package ./r3f
   -> useFlowFrame
 

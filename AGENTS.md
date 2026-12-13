@@ -36,8 +36,9 @@ Stop and resolve material conflicts rather than guessing.
 
 ## Public package boundary
 
-The current v0.2.0 source boundary retains the existing public export names:
+The v0.3.0 candidate preserves the published v0.2.0 entries and adds one isolated host entry:
 
+- `web-interactive-flow/dom` (candidate only): `bindWheelNavigation`, `bindKeyboardNavigation`, `bindPointerNavigation`, plus types `NavigationIntent` and `BindingCleanup`;
 - package root: `compileFlowModule`, `createFlowRuntime`, `createFrameScheduler`, `applyWheelNavigationIntent`;
 - `web-interactive-flow/r3f`: `useFlowFrame`;
 - `web-interactive-flow/core.wasm`: the packaged Wasm asset.
@@ -46,7 +47,7 @@ The existing wheel helper accepts `"next"` and `"previous"` plus the tagged dire
 
 Runtime remains the sole authority for eligibility and disposition. The helper issues one Runtime request and applies `preventDefault()` only after acceptance, when enabled and when the event is cancelable. Raw wheel interpretation, thresholds, target mapping, and application topology remain caller-owned.
 
-There is no `./dom` export. Internal DOM adapters and package deep imports into `bridge/*` or `adapters/*` remain non-public. Do not widen public pointer or keyboard APIs or make R3F a semantic clock.
+ADR-0030 authorizes the candidate DOM entry only. Internal DOM adapters and package deep imports into `bridge/*` or `adapters/*` remain non-public. Keep the recognizer and composed hosts private. Do not make R3F a semantic clock.
 
 npm publication remains separate from repository source; verify registry availability directly. Repository source status does not prove that a package version is published.
 

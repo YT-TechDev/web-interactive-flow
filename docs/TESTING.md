@@ -3124,3 +3124,9 @@ These are not part of the host-independent core oracle unless normalized into sh
 CI is evidence that declared automated checks pass. It is not proof that the architecture or semantics are correct.
 
 Required status checks will be enabled after the initial toolchain and check names are established.
+
+## ADR-0030 public binding qualification
+
+Run `node --test tests/dom/public_navigation.test.mjs` after the qualified Wasm build. Structural targets expose rollback, residual delivery and error identity. Private-field event doubles only support fault injection. F01 probes stale state after policy failure. F02 probes a second request after interrupted feedback. Keep actual Wasm state and ordering assertions alongside negative controls for ordinary rejection, independent lifetimes and continuing non-Pointer resolvers.
+
+Run `npm --prefix tests/types test` and `node tests/package/installed/qualify.mjs`. The installed matrix must check DOM inference, isolated ambient failures and private paths in addition to the Phase 1C controls. Pass the exact tarball and version to that command before release. The Vite build exercises native interfaces, synthetic cross-realm delivery, host error reporting and overlapping bindings. WebDriver touch panning must produce trusted Pointer cancellation and teardown. This does not qualify physical devices, other engines, accessibility or the separate Phase 2D external migration.
