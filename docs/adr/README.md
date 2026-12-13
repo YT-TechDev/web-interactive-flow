@@ -53,3 +53,4 @@ Accepted ADRs are repository authority below invariants and above architecture o
 - [ADR-0027 — First public npm release uses web-interactive-flow identity and a qualified release boundary](0027-first-public-npm-release.md)
 - [ADR-0028 — Existing wheel ownership seam accepts tagged direct-target navigation](0028-target-capable-wheel-ownership.md)
 - [ADR-0029 — First-class TypeScript contracts preserve Runtime and host independence](0029-first-class-typescript-contracts.md)
+- [ADR-0030 — Public DOM navigation bindings are isolated, explicit, and request-scoped](0030-public-dom-navigation-bindings.md)
